@@ -1,0 +1,82 @@
+name: Web checks
+
+# Fast static checks for the web app (the AAB workflow deliberately ignores web-only pushes).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check JavaScript
+        run: |
+          fail=0
+          for f in js/*.js sw.js firebase-config.js; do
+            # classic scripts first; ES modules (import/export/top-level await) are re-checked as .mjs
+            if node --check "$f" 2>/dev/null; then continue; fi
+            cp "$f" "$RUNNER_TEMP/check.mjs"
+            if ! node --check "$RUNNER_TEMP/check.mjs"; then
+              echo "::error file=$f::syntax error"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Security and hygiene checks (CSP, no inline scripts, no third-party CDNs, precache list)
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          let failed = 0;
+          const err = (file, msg) => { failed++; console.log(`::error file=${file}::${msg}`); };
+          
+          const pages = ['index.html', 'play.html', 'privacy.html'];
+          const csps = {};
+          for (const f of pages) {
+            const h = fs.readFileSync(f, 'utf8');
+            const m = h.match(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=["']([^"]+)["']/i);
+            if (!m) err(f, 'missing Content-Security-Policy <meta>'); else csps[f] = m[1];
+            for (const s of h.matchAll(/<script\b([^>]*)>/gi)) {
+              if (!/\bsrc\s*=/i.test(s[1])) err(f, 'inline <script> without src (CSP forbids it)');
+            }
+            if (/\son[a-z]+\s*=\s*["']/i.test(h)) err(f, 'inline event-handler attribute (CSP forbids it)');
+            if (/\bjavascript:/i.test(h)) err(f, 'javascript: URL');
+          }
+          const distinct = new Set(Object.values(csps));
+          if (distinct.size > 1) err('index.html', 'CSP differs between pages: ' + JSON.stringify(Object.keys(csps)));
+          
+          // self-hosted: no third-party font/physics CDNs anywhere in shipped web files
+          const banned = /cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/;
+          const files = [...pages, 'sw.js', 'manifest.webmanifest', 'fonts/fonts.css',
+            ...fs.readdirSync('js').filter((n) => n.endsWith('.js')).map((n) => 'js/' + n)];
+          for (const f of files) if (banned.test(fs.readFileSync(f, 'utf8'))) err(f, 'references a banned third-party CDN (jsdelivr / Google Fonts)');
+          
+          // every precached path in sw.js must exist
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          for (const name of ['REQUIRED', 'OPTIONAL']) {
+            const m = sw.match(new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\];'));
+            if (!m) { err('sw.js', 'cannot find ' + name + ' list'); continue; }
+            for (const p of [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])) {
+              if (p !== './' && !fs.existsSync(path.join('.', p))) err('sw.js', name + ' entry does not exist: ' + p);
+            }
+          }
+          
+          // JSON files parse
+          for (const f of ['manifest.webmanifest', 'capacitor.config.json', 'package.json', 'firebase.json']) {
+            try { JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { err(f, 'invalid JSON: ' + e.message); }
+          }
+          
+          if (failed) { console.log(`${failed} problem(s)`); process.exit(1); }
+          console.log('web checks passed');
+          NODE

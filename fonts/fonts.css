@@ -1,0 +1,6 @@
+/* Baloo 2 (SIL Open Font License 1.1) -- self-hosted so the game makes no third-party
+   font requests (privacy, offline play, strict CSP). Latin subset only. */
+@font-face { font-family: 'Baloo 2'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('baloo-2-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Baloo 2'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('baloo-2-latin-800.woff2') format('woff2'); }

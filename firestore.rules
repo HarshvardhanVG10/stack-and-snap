@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// Stack & Snap leaderboard rules (hardened).
+//
+// One document per player: /scores/{uid} = { name, photo?, score, updatedAt? }.
+// This is exactly the shape the shipped clients write today:
+//   setDoc(doc(db,'scores',uid), { name, photo, score, updatedAt: serverTimestamp() }, { merge: true })
+// (photo is '' when the Google account has no picture.) Keep it that way: older
+// cached/installed versions of the game keep running against these rules.
+//
+// NOTE: a client-side game can never be fully cheat-proof. These rules stop the cheap
+// attacks (junk fields, huge strings, score rollback, spam, deleting other people's
+// rows, scraping the whole collection). A "perfect" board needs server-side score
+// validation (Cloud Function) and Firebase App Check -- see SETUP-FIREBASE.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /scores/{uid} {
+
+      function incoming() {
+        return request.resource.data;        // the document as it will look after the write (merge-aware)
+      }
+
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function validShape() {
+        return incoming().keys().hasOnly(['name', 'photo', 'score', 'updatedAt'])
+          && incoming().keys().hasAll(['name', 'score'])
+          && incoming().name is string
+          && incoming().name.size() >= 1 && incoming().name.size() <= 40
+          && incoming().score is int
+          && incoming().score >= 0 && incoming().score <= 99999
+          && (!('photo' in incoming())
+              || (incoming().photo is string
+                  && (incoming().photo == ''
+                      || (incoming().photo.size() <= 400 && incoming().photo.matches('^https://[^\\s]+$')))));
+      }
+
+      // Public leaderboard: anyone can read a single entry or the top-N list. A list query
+      // must carry limit() <= 50 (an unbounded scan of the collection is refused).
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isOwner()
+        && validShape()
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+
+      allow update: if isOwner()
+        && validShape()
+        && incoming().score >= resource.data.score                    // a best score can never go down
+        && ('updatedAt' in resource.data
+              // once a doc has updatedAt it must be refreshed with the server time, >= 3 s apart
+              ? (incoming().updatedAt == request.time
+                  && request.time >= resource.data.updatedAt + duration.value(3, 's'))
+              : (!('updatedAt' in incoming()) || incoming().updatedAt == request.time));
+
+      allow delete: if false;
+    }
+
+    // everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

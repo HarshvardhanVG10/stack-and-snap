@@ -21,26 +21,8 @@ The homepage and game are already fully wired for Firebase. They stay in
 ## 4. Create the leaderboard database
 1. Left menu: **Build → Firestore Database → Create database** →
    **Start in production mode** → pick any region → Enable.
-2. Open the **Rules** tab and replace everything with:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /scores/{uid} {
-      allow read: if true;
-      allow write: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.score is number
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 100000
-        && request.resource.data.name is string
-        && request.resource.data.name.size() < 60;
-    }
-  }
-}
-```
-
+2. Open the **Rules** tab and replace everything with the contents of
+   [`firestore.rules`](firestore.rules) (see **Hardened rules** below).
 3. **Publish**.
 
 ## 5. Push the config
@@ -57,6 +39,63 @@ Two minutes later: Google sign-in works on the homepage, every signed-in
 player's best score uploads automatically after each game, and the top-10
 leaderboard is live for everyone.
 
-Note: like any client-side game, a determined cheater could post a fake score
-(the rules cap it at 99,999). Fine for a fun leaderboard; a tamper-proof one
-would need server-side validation later.
+Note: like any client-side game, a determined cheater could still post a fake
+score (the rules cap it at 99,999, only ever let it go up, and rate-limit it).
+Fine for a fun leaderboard; a tamper-proof one needs server-side validation
+(see below).
+
+## Hardened rules (manual step for the repo owner)
+
+`firestore.rules` in this repo is the tightened rule set. **Nothing deploys it
+automatically: pushing to GitHub does NOT change your live database rules.** You
+must publish it yourself, once (and again whenever the file changes):
+
+**Option A: paste into the console (no tools needed)**
+1. Open https://console.firebase.google.com -> project `stack-and-snap` ->
+   **Build -> Firestore Database -> Rules**.
+2. Select everything, delete it, paste the full contents of `firestore.rules`.
+3. Click **Publish**. Takes effect in about a minute.
+
+**Option B: Firebase CLI**
+```
+npm i -g firebase-tools
+firebase login
+firebase deploy --only firestore:rules --project stack-and-snap
+```
+(`firebase.json` already points at `firestore.rules`.)
+
+What the rules enforce for `/scores/{uid}`:
+- anyone can read the board (list queries must use `limit()` of 50 or less);
+  only the signed-in owner can create/update their own document; nobody can delete
+- fields are whitelisted: `name`, `photo`, `score`, `updatedAt` (`name` + `score`
+  required, `photo` + `updatedAt` optional)
+- `name`: string, 1-40 characters; `score`: whole number 0-99,999 that can never go down;
+  `photo`: empty or an `https://` URL of at most 400 characters
+- `updatedAt` must be the server time (`serverTimestamp()`), and once a document has
+  it, writes must be at least 3 seconds apart
+
+These accept exactly what the current homepage and game write
+(`{ name, photo, score, updatedAt }` with `merge: true`), so already-installed
+copies keep working. Google display names longer than 40 characters are
+truncated by the current clients; very old cached copies that do not truncate
+would have their (rare) long-name writes refused until they update.
+
+### Limits: what rules cannot do
+A client-side game cannot be made fully cheat-proof with rules alone: anyone can
+open dev tools and submit a score of 99,999 for their own account. To go further:
+
+1. **Enable App Check** (Firebase console -> Build -> App Check -> register the web
+   app with reCAPTCHA Enterprise/v3, and the Android app with Play Integrity), then
+   **enforce** it for Cloud Firestore. This stops scripts and other apps from
+   writing to your database with your public keys. The game clients must send App
+   Check tokens before enforcement is switched on, otherwise writes will fail, so
+   treat this as a separate change.
+2. **Restrict the web API key by HTTP referrer.** Google Cloud Console ->
+   APIs & Services -> Credentials -> the "Browser key" used in `firebase-config.js` ->
+   *Application restrictions: Websites* -> allow `https://harshvardhanvg10.github.io/*`
+   and `https://stack-and-snap.firebaseapp.com/*` (the Android app loads the same
+   github.io site, so it is covered; test sign-in on the web **and** in the app after
+   saving). Also under *API restrictions* limit the key to Identity Toolkit, Token
+   Service and Cloud Firestore.
+3. For a truly tamper-proof board, validate scores on the server (a Cloud Function
+   that replays/validates a game run and writes the score), and let clients only read.

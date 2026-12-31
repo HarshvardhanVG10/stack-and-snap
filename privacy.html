@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://stack-and-snap.firebaseapp.com https://accounts.google.com https://apis.google.com https://content.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="img/icon-192.png">
 <title>Privacy Policy — Stack &amp; Snap</title>
@@ -22,7 +24,7 @@
 <body>
 <main>
   <h1>Privacy Policy</h1>
-  <div class="date">Stack &amp; Snap · Effective 4 September 2026</div>
+  <div class="date">Stack &amp; Snap · Effective 31 December 2026</div>
 
   <h2>Summary</h2>
   <p>Stack &amp; Snap is a free game suitable for all ages. You can play it entirely
@@ -30,8 +32,12 @@
 
   <h2>What we collect</h2>
   <ul>
-    <li><b>Playing without signing in:</b> nothing is collected or sent anywhere.
-    Your best score is stored only on your own device (browser local storage).</li>
+    <li><b>Playing without signing in:</b> we collect no personal data and create no
+    account. Your scores, settings and statistics are stored only on your own device
+    (browser local storage) and are never uploaded. As with any website or app that
+    loads content from the internet, the servers that deliver the game (GitHub Pages,
+    and Google for the optional sign-in library) can see your IP address when your
+    device requests those files; we do not receive or store it.</li>
     <li><b>If you choose to sign in with Google:</b> we receive your Google account's
     display name, profile photo URL, email address, and a unique user ID via
     Google Firebase Authentication. We store your display name, photo URL, and
@@ -50,6 +56,14 @@
   Cloud Firestore), subject to
   <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>.
   We use no advertising networks and no analytics trackers.</p>
+  <p>The game's fonts and its physics library are served from the game's own
+  server (the same GitHub Pages site that hosts the game), not from Google Fonts
+  or any other third-party content network, so no font or physics-library
+  requests are sent to third parties. The game pages do load Google's Firebase
+  code from Google's servers (www.gstatic.com) and read the public leaderboard
+  from Cloud Firestore, so Google receives standard connection data (such as
+  your IP address) when a page opens, even if you never sign in; no account
+  information is sent unless you choose to sign in.</p>
 
   <h2>Children</h2>
   <p>The game is designed for all ages. Signing in is optional and never required
