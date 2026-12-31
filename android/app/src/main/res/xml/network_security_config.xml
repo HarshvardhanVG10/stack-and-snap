@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTPS only, system CAs only. Deliberately NO certificate pinning: the app loads the
+  live GitHub Pages site and Google/Firebase endpoints, whose certificates rotate
+  without notice, so pinning would brick the installed app on the next rotation.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

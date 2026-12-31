@@ -5,10 +5,18 @@
   "server": {
     "url": "https://harshvardhanvg10.github.io/stack-and-snap/",
     "androidScheme": "https",
-    "cleartext": false
+    "cleartext": false,
+    "allowNavigation": [
+      "harshvardhanvg10.github.io",
+      "stack-and-snap.firebaseapp.com",
+      "accounts.google.com"
+    ]
   },
   "android": {
-    "backgroundColor": "#14092b"
+    "backgroundColor": "#14092b",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "none"
   },
   "plugins": {
     "FirebaseAuthentication": {
